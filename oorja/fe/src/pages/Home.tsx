@@ -1,6 +1,7 @@
 import { ArrowRight, CheckCircle2, Gauge, ShieldCheck, SunMedium, Wrench, Droplets, Zap, Clock3, MapPin, Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ServiceCard } from "../components/ServiceCard";
+import { SolarRoiCalculator } from "../components/SolarRoiCalculator";
 import { services } from "../data/services";
 import { useAuthModal } from "../auth/AuthModalContext";
 
@@ -35,6 +36,8 @@ export function Home() {
       </div>
       <Link className="btn btn-light" to="/amc">View AMC plans <ArrowRight size={18}/></Link>
     </section>
+
+    <SolarRoiCalculator />
 
     <section className="section">
       <div className="section-heading"><div><span className="kicker">WHAT WE DO</span><h2>Solar care, from start to scale.</h2></div><Link to="/services" className="text-link">View all services <ArrowRight size={17}/></Link></div>

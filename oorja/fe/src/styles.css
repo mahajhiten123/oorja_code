@@ -755,3 +755,48 @@
 .check-toggle.ok { background: #2f7a5b; color: #fff; border-color: #2f7a5b; }
 .check-toggle.flag { background: transparent; color: #c58a2e; border-color: #c58a2e; }
 .field-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+
+/* ---- Solar ROI Calculator ---- */
+.roi-section { padding-top: 10px; }
+.roi-section h2 em { font-style: normal; color: var(--green2); }
+.roi-lead { color: var(--muted); font-size: 16px; max-width: 620px; margin: 10px 0 0; line-height: 1.6; }
+.roi-badge-pill { display: inline-flex; align-items: center; gap: 7px; background: var(--mint); color: var(--green); font-weight: 700; font-size: 12.5px; padding: 8px 14px; border-radius: 999px; white-space: nowrap; }
+.roi-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
+.roi-card { background: var(--white); border: 1px solid var(--line); border-radius: 24px; padding: 26px; box-shadow: 0 5px 20px rgba(0, 0, 0, .025); }
+.roi-card h3 { font-family: Manrope; font-size: 21px; letter-spacing: -.4px; margin: 0 0 4px; }
+.roi-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; }
+.roi-f { margin-bottom: 15px; }
+.roi-f label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--ink); }
+.roi-f label span { color: var(--muted); font-weight: 500; }
+.roi-hint { color: var(--muted); font-size: 11.5px; margin: 6px 0 0; line-height: 1.45; }
+.roi-card input[type=number] { width: 100%; font: inherit; font-size: 15px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcf9; color: var(--ink); }
+.roi-card input[type=range] { width: 100%; accent-color: var(--green); }
+.roi-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.roi-btn { font: inherit; font-weight: 700; font-size: 13.5px; border: 1px solid var(--line); background: var(--white); color: var(--ink); padding: 11px 14px; border-radius: 999px; cursor: pointer; width: 100%; transition: .15s; }
+.roi-btn:hover:not(:disabled) { background: var(--mint); border-color: #bfe6cc; color: var(--green); }
+.roi-btn:disabled { opacity: .6; cursor: not-allowed; }
+.roi-adv { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 8px; }
+.roi-adv summary { cursor: pointer; font-weight: 700; font-size: 13.5px; margin-bottom: 14px; color: var(--ink); }
+.roi-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.roi-kpi { border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; background: var(--white); }
+.roi-kpi small { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+.roi-kpi strong { display: block; font-family: Manrope; font-size: clamp(24px, 3vw, 32px); letter-spacing: -.03em; margin: 4px 0; line-height: 1.1; color: var(--ink); }
+.roi-kpi p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.roi-kpi-hero { grid-column: 1 / -1; background: var(--deep); border-color: var(--deep); color: #fff; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.roi-kpi-hero small, .roi-kpi-hero p { color: #b9d8cd; }
+.roi-kpi-hero strong { color: #fff; font-size: clamp(32px, 4.5vw, 46px); }
+.roi-tag { background: #fbefc4; color: #8a6410; font-weight: 700; font-size: 12px; padding: 6px 12px; border-radius: 999px; }
+.roi-chart-svg { width: 100%; height: auto; display: block; }
+.roi-chart-svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.roi-chart-svg .roi-pb-label { fill: var(--ink); font-weight: 700; }
+.roi-tbl { overflow-x: auto; }
+.roi-tbl table { border-collapse: collapse; width: 100%; font-size: 12.5px; min-width: 480px; }
+.roi-tbl th, .roi-tbl td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.roi-tbl th:first-child, .roi-tbl td:first-child { text-align: left; }
+.roi-tbl th { color: var(--muted); font-weight: 600; }
+.roi-tbl tr.roi-pb td { background: var(--mint); font-weight: 700; }
+.roi-note { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+.roi-err { background: #fde8e1; color: #9a3412; padding: 12px 16px; border-radius: 14px; font-weight: 600; font-size: 13px; margin: 0 0 14px; }
+@media (max-width: 900px) { .roi-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .roi-kpis, .roi-two { grid-template-columns: 1fr; } .roi-card { padding: 20px; border-radius: 20px; } }

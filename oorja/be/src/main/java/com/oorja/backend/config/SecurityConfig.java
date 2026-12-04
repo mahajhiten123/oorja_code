@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -40,12 +41,21 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // Security headers (belt-and-suspenders alongside SecurityHeadersFilter)
+            .headers(headers -> headers
+                .frameOptions(frame -> frame.deny())
+                .contentTypeOptions(ct -> {})
+                .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+            )
             // 401 for "no/expired token" (frontend refreshes on this), 403 for "wrong role" - both as JSON.
             .exceptionHandling(eh -> eh
                 .authenticationEntryPoint(restAuthHandlers)
                 .accessDeniedHandler(restAuthHandlers))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/health", "/actuator/health", "/api/customer/services", "/api/admin/auth/**", "/api/customer/auth/**", "/api/webhooks/**").permitAll()
+                .requestMatchers("/health", "/actuator/health",
+                    "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
+                    "/api/customer/services", "/api/roi/**", "/api/admin/auth/**",
+                    "/api/customer/auth/**", "/api/webhooks/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/customer/bookings/slots").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/customer/**").hasRole("CUSTOMER")
