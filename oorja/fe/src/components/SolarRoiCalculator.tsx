@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { Calculator } from "lucide-react";
 import { RoiApi, type RoiRequest, type RoiResponse } from "../lib/roi";
-import { RoiChart } from "./RoiChart";
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 const DEFAULTS: RoiRequest = {
   systemKw: 3,
   costPerKw: 60000,
-  subsidy: null,
+  subsidy: 0,
   tariff: 7,
   sunHours: 5,
   performanceFactor: 0.8,
@@ -118,23 +117,6 @@ export function SolarRoiCalculator() {
             {field("Tariff (₹/unit)", "tariff", "0.1")}
           </div>
 
-          <div className="roi-f">
-            <label htmlFor="roi-subsidy">
-              Subsidy (₹) <span>{form.subsidy === null ? "Auto" : "Manual"}</span>
-            </label>
-            <input
-              id="roi-subsidy"
-              type="number"
-              min={0}
-              placeholder="Auto: PM Surya Ghar estimate"
-              value={form.subsidy ?? ""}
-              onChange={(e) => set("subsidy", e.target.value === "" ? null : Number(e.target.value))}
-            />
-            <p className="roi-hint">
-              Leave empty to estimate the home subsidy (₹30,000/kW up to 2 kW, ₹18,000 for the 3rd kW, max ₹78,000). Confirm current amounts on the official portal.
-            </p>
-          </div>
-
           <details className="roi-adv">
             <summary>Advanced assumptions</summary>
             <div className="roi-two">
@@ -169,7 +151,7 @@ export function SolarRoiCalculator() {
                 <div className="roi-kpi">
                   <small>Initial installation cost</small>
                   <strong>{inr(result.netCost)}</strong>
-                  <p>Gross {inr(result.grossCost)} − subsidy {inr(result.subsidy)}</p>
+                  <p>{form.systemKw} kW × {inr(form.costPerKw)}/kW</p>
                 </div>
 
                 <div className="roi-kpi">
@@ -197,45 +179,9 @@ export function SolarRoiCalculator() {
                 </div>
               </div>
 
-              <div className="roi-card" style={{ marginTop: 16 }}>
-                <h3>Cumulative position</h3>
-                <p className="roi-sub">Your net gain (or remaining cost) after each year.</p>
-                <RoiChart years={result.years} netCost={result.netCost} payback={result.paybackYears} />
-
-                <details className="roi-adv">
-                  <summary>Year-by-year breakdown</summary>
-                  <div className="roi-tbl">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Year</th>
-                          <th>Units</th>
-                          <th>Tariff</th>
-                          <th>Savings</th>
-                          <th>Net position</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {result.years.map((y) => (
-                          <tr
-                            key={y.year}
-                            className={result.paybackYears !== null && Math.ceil(result.paybackYears) === y.year ? "roi-pb" : ""}
-                          >
-                            <td>{y.year}</td>
-                            <td>{Math.round(y.units).toLocaleString("en-IN")}</td>
-                            <td>₹{y.tariff.toFixed(2)}</td>
-                            <td>{inr(y.savings)}</td>
-                            <td>{y.cumulative < 0 ? "−" : ""}{inr(Math.abs(y.cumulative))}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
-                <p className="roi-note">
-                  Estimates only. Actual output depends on shade, tilt, cleaning and your DISCOM’s net-metering rules.
-                </p>
-              </div>
+              <p className="roi-note">
+                Estimates only. Actual output depends on shade, tilt, cleaning and your DISCOM’s net-metering rules.
+              </p>
             </>
           )}
         </div>
