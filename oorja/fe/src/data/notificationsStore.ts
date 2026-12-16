@@ -64,6 +64,15 @@ export function markAllRead() {
   write(read().map(n => ({ ...n, read: true })));
 }
 
+export function clearNotifications() {
+  try {
+    localStorage.removeItem(KEY);
+    window.dispatchEvent(new CustomEvent("oorja:notifications"));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function relativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60000);

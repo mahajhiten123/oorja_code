@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { AdminAuthApi, getAdminToken, saveSession, clearSession, onAdminUnauthorized } from "../lib/api";
+import { AdminAuthApi, getAdminToken, getToken, saveSession, clearSession, onAdminUnauthorized } from "../lib/api";
+import { clearNotifications } from "../data/notificationsStore";
 
 type AdminState = {
   isAdminAuthenticated: boolean;
@@ -21,6 +22,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     onAdminUnauthorized.handler = () => {
       setTokenState(null);
       setAdminName(null);
+      if (!getToken()) clearNotifications();
     };
     return () => {
       onAdminUnauthorized.handler = null;
@@ -50,6 +52,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await AdminAuthApi.logout();
     clearSession("admin");
+    if (!getToken()) clearNotifications();
     setTokenState(null);
     setAdminName(null);
   };

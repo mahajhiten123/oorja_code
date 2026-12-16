@@ -26,6 +26,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // added elsewhere (login, OTP sent, booking confirmed) shows up without
   // needing a live socket connection.
   useEffect(() => {
+    if (!isAuthenticated) {
+      setNotifications([]);
+      setUnread(0);
+      setNotifOpen(false);
+      return;
+    }
     const refresh = () => { setNotifications(getNotifications()); setUnread(getUnreadCount()); };
     refresh();
     // `storage` fires in other tabs; the custom event fires in this tab immediately
@@ -38,12 +44,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("oorja:notifications", refresh);
       window.clearInterval(interval);
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const handleLogout = async () => {
     // Await so the server-side revoke actually goes out before we navigate away.
     await logout();
     setMenuOpen(false);
+    setNotifOpen(false);
     navigate("/");
   };
 
@@ -77,33 +84,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }}>Contact Us</a>
         </nav>
         <div className="top-actions">
-          <div className="account-menu">
-            <button className="icon-button" aria-label="Notifications" onClick={toggleNotifications}>
-              <Bell size={20}/>{unread > 0 && <span className="notification-dot"/>}
-            </button>
-            {notifOpen && (
-              <div className="account-dropdown notif-dropdown" onMouseLeave={() => setNotifOpen(false)}>
-                <div className="notif-head">
-                  <b>Notifications</b>
-                  {unread > 0 && <button className="text-link" onClick={handleMarkAllRead}><CheckCheck size={14}/> Mark all read</button>}
-                </div>
-                {notifications.length === 0 && <p className="notif-empty">No notifications yet. OTPs, logins and bookings will show up here.</p>}
-                {notifications.map(n => {
-                  const Icon = NOTIF_ICON[n.type];
-                  return (
-                    <div className={`notif-row ${n.read ? "" : "unread"}`} key={n.id}>
-                      <div className="notif-icon"><Icon size={15}/></div>
-                      <div>
-                        <b>{n.title}</b>
-                        <span>{n.message}</span>
-                        <small>{relativeTime(n.createdAt)}</small>
+          {isAuthenticated && (
+            <div className="account-menu">
+              <button className="icon-button" aria-label="Notifications" onClick={toggleNotifications}>
+                <Bell size={20}/>{unread > 0 && <span className="notification-dot"/>}
+              </button>
+              {notifOpen && (
+                <div className="account-dropdown notif-dropdown" onMouseLeave={() => setNotifOpen(false)}>
+                  <div className="notif-head">
+                    <b>Notifications</b>
+                    {unread > 0 && <button className="text-link" onClick={handleMarkAllRead}><CheckCheck size={14}/> Mark all read</button>}
+                  </div>
+                  {notifications.length === 0 && <p className="notif-empty">No notifications yet. OTPs, logins and bookings will show up here.</p>}
+                  {notifications.map(n => {
+                    const Icon = NOTIF_ICON[n.type];
+                    return (
+                      <div className={`notif-row ${n.read ? "" : "unread"}`} key={n.id}>
+                        <div className="notif-icon"><Icon size={15}/></div>
+                        <div>
+                          <b>{n.title}</b>
+                          <span>{n.message}</span>
+                          <small>{relativeTime(n.createdAt)}</small>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {isAuthenticated ? (
             <div className="account-menu">

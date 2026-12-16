@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AuthApi, ProfileApi, getToken, saveSession, clearSession, onUnauthorized, type CustomerProfile, type AuthResult } from "../lib/api";
+import { clearNotifications } from "../data/notificationsStore";
 
 type AuthState = {
   user: CustomerProfile | null;
@@ -43,7 +44,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadProfile();
     // If any API call anywhere in the app comes back 401, drop the session
     // globally instead of leaving stale UI state around.
-    onUnauthorized.handler = () => setUserState(null);
+    onUnauthorized.handler = () => {
+      setUserState(null);
+      clearNotifications();
+    };
     return () => {
       onUnauthorized.handler = null;
     };
@@ -78,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await AuthApi.logout();
     clearSession("customer");
+    clearNotifications();
     setUserState(null);
   };
 
