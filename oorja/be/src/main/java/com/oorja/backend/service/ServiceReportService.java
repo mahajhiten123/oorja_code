@@ -137,10 +137,14 @@ public class ServiceReportService {
     }
 
     @Transactional(readOnly = true)
-    public ServiceReportResponse findForAdmin(Long bookingId) {
-        ServiceReport report = reportRepository.findByBookingId(bookingId)
+    public ServiceReport getEntityForAdmin(Long bookingId) {
+        return reportRepository.findByBookingId(bookingId)
                 .orElseThrow(() -> ApiException.notFound("No service report for this booking yet."));
-        return ServiceReportResponse.from(report, attachmentsFor(bookingId), storageProvider);
+    }
+
+    @Transactional(readOnly = true)
+    public ServiceReportResponse findForAdmin(Long bookingId) {
+        return ServiceReportResponse.from(getEntityForAdmin(bookingId), attachmentsFor(bookingId), storageProvider);
     }
 
     @Transactional(readOnly = true)

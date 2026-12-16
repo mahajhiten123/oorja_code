@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Plus, Save, Send, Trash2, UploadCloud } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Check, Download, Eye, Plus, Save, Send, Trash2, UploadCloud } from "lucide-react";
 import { ApiError, AdminBookingsApi, type ApiBooking } from "../../lib/api";
 import { AdminDocumentsApi, parseChecklist, type ChecklistItem, type ServiceReport } from "../../lib/documents";
 import { AttachmentGallery } from "../../components/AttachmentGallery";
@@ -22,11 +23,14 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
  * no report is exactly what generates "what did they actually do?" tickets.
  */
 export function AdminServiceReports() {
+  const [searchParams] = useSearchParams();
   const [bookings, setBookings] = useState<ApiBooking[]>([]);
+  const [reportsByBooking, setReportsByBooking] = useState<Record<number, ServiceReport>>({});
   const [selected, setSelected] = useState<ApiBooking | null>(null);
   const [report, setReport] = useState<Partial<ServiceReport> | null>(null);
   const [checklist, setChecklist] = useState<ChecklistItem[]>(DEFAULT_CHECKLIST);
   const [busy, setBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -48,12 +52,6 @@ export function AdminServiceReports() {
     }
   };
 
-  useEffect(() => {
-    AdminBookingsApi.list()
-      .then(bs => setBookings(bs.filter(b => b.status !== "CANCELLED")))
-      .catch(e => setError(e instanceof ApiError ? e.message : "Couldn't load bookings."));
-  }, []);
-
   const select = async (booking: ApiBooking) => {
     setSelected(booking);
     setError(null);
@@ -61,6 +59,7 @@ export function AdminServiceReports() {
     try {
       const existing = await AdminDocumentsApi.reportFor(booking.id);
       setReport(existing);
+      setReportsByBooking(prev => ({ ...prev, [booking.id]: existing }));
       const parsed = parseChecklist(existing.checklistJson);
       setChecklist(parsed.length ? parsed : DEFAULT_CHECKLIST);
     } catch {
@@ -69,6 +68,23 @@ export function AdminServiceReports() {
       setChecklist(DEFAULT_CHECKLIST);
     }
   };
+
+  useEffect(() => {
+    Promise.all([AdminBookingsApi.list(), AdminDocumentsApi.reports().catch(() => [] as ServiceReport[])])
+      .then(([bs, reps]) => {
+        const active = bs.filter(b => b.status !== "CANCELLED");
+        setBookings(active);
+        const map: Record<number, ServiceReport> = {};
+        reps.forEach(r => { map[r.bookingId] = r; });
+        setReportsByBooking(map);
+        const targetId = Number(searchParams.get("bookingId"));
+        if (targetId) {
+          const match = active.find(b => b.id === targetId);
+          if (match) void select(match);
+        }
+      })
+      .catch(e => setError(e instanceof ApiError ? e.message : "Couldn't load bookings."));
+  }, []);
 
   const field = (key: keyof ServiceReport, value: unknown) =>
     setReport(prev => ({ ...(prev ?? {}), [key]: value }));
@@ -97,17 +113,38 @@ export function AdminServiceReports() {
     try {
       const draft = await AdminDocumentsApi.saveReport(selected.id, payload());
       setReport(draft);
+      setReportsByBooking(prev => ({ ...prev, [selected.id]: draft }));
       if (publish) {
         const published = await AdminDocumentsApi.publishReport(selected.id, true);
         setReport(published);
-        setSaved(`Published as ${published.reportNumber}. The customer can download it now.`);
+        setReportsByBooking(prev => ({ ...prev, [selected.id]: published }));
+        setSelected(prev => (prev ? { ...prev, status: "COMPLETED" } : prev));
+        setBookings(prev => prev.map(b => (b.id === selected.id ? { ...b, status: "COMPLETED" } : b)));
+        setSaved(`Published as ${published.reportNumber}. The customer was emailed and can view/download it now.`);
       } else {
-        setSaved(`Draft saved as ${draft.reportNumber}. Not visible to the customer yet.`);
+        setSaved(`Draft saved as ${draft.reportNumber}. You can preview or download the PDF below.`);
       }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't save this report.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const openPdf = async (mode: "view" | "download") => {
+    if (!selected || !report?.id) return;
+    setPdfBusy(true);
+    setError(null);
+    try {
+      if (mode === "view") {
+        await AdminDocumentsApi.viewReport(selected.id, report.fileName);
+      } else {
+        await AdminDocumentsApi.downloadReport(selected.id, report.fileName);
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't open the report PDF.");
+    } finally {
+      setPdfBusy(false);
     }
   };
 
@@ -118,15 +155,21 @@ export function AdminServiceReports() {
 
       <div className="support-split">
         <div className="support-queue">
-          {bookings.map(b => (
-            <button key={b.id} className={`ticket-row ${selected?.id === b.id ? "active" : ""}`} onClick={() => select(b)}>
-              <div className="ticket-row-head">
-                <b>{b.serviceType}</b>
-                <span className={`status ${b.status.toLowerCase()}`}>{b.status}</span>
-              </div>
-              <span className="muted small">{b.token} · {b.customerName} · {b.scheduledDate}</span>
-            </button>
-          ))}
+          {bookings.map(b => {
+            const existing = reportsByBooking[b.id];
+            return (
+              <button key={b.id} className={`ticket-row ${selected?.id === b.id ? "active" : ""}`} onClick={() => select(b)}>
+                <div className="ticket-row-head">
+                  <b>{b.serviceType}</b>
+                  <span className={`status ${b.status.toLowerCase()}`}>{b.status}</span>
+                </div>
+                <span className="muted small">
+                  {b.token} · {b.customerName} · {b.scheduledDate}
+                  {existing ? ` · ${existing.reportNumber} (${existing.published ? "Published" : "Draft"})` : ""}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="support-detail">
@@ -136,10 +179,26 @@ export function AdminServiceReports() {
             <>
               <div className="ticket-thread-head">
                 <div>
-                  <h3>{selected.token}</h3>
+                  <h3>{selected.token}{report.reportNumber ? ` · ${report.reportNumber}` : ""}</h3>
                   <span className="muted small">{selected.customerName} · {selected.serviceType}</span>
                 </div>
-                {report.published && <span className="status completed">Published</span>}
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  {report.id && (
+                    <>
+                      <button type="button" className="btn btn-ghost sm" disabled={pdfBusy} onClick={() => openPdf("view")}>
+                        <Eye size={13} /> View PDF
+                      </button>
+                      <button type="button" className="btn btn-ghost sm" disabled={pdfBusy} onClick={() => openPdf("download")}>
+                        <Download size={13} /> Download PDF
+                      </button>
+                    </>
+                  )}
+                  {report.id && (
+                    <span className={`status ${report.published ? "completed" : "pending"}`}>
+                      {report.published ? "Published" : "Draft"}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <label>Work performed *

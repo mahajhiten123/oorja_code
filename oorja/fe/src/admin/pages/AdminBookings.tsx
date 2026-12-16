@@ -1,6 +1,8 @@
-import { AlertTriangle, Banknote, Calendar, CheckCircle2, Clock, CreditCard, Eye, MapPin, Receipt, UploadCloud, UserCog, Wrench, X } from "lucide-react";
+import { AlertTriangle, Banknote, Calendar, CheckCircle2, ClipboardCheck, Clock, CreditCard, Download, Eye, MapPin, Receipt, UploadCloud, UserCog, Wrench, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AdminBookingsApi, AdminPaymentsApi, AdminTechniciansApi, ApiError, type AdminPayment, type ApiBooking, type ApiBookingStatus, type Technician } from "../../lib/api";
+import { AdminDocumentsApi, type ServiceReport } from "../../lib/documents";
 import { AttachmentGallery } from "../../components/AttachmentGallery";
 
 function money(paise: number) {
@@ -209,14 +211,22 @@ function BookingDetailModal({ booking, uploading, busyDocId, onClose, onUploadAt
 }) {
   const [payment, setPayment] = useState<AdminPayment | null>(null);
   const [paymentState, setPaymentState] = useState<"loading" | "found" | "none">("loading");
+  const [report, setReport] = useState<ServiceReport | null>(null);
+  const [reportState, setReportState] = useState<"loading" | "found" | "none">("loading");
+  const [reportBusy, setReportBusy] = useState(false);
+  const navigate = useNavigate();
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     setPaymentState("loading");
+    setReportState("loading");
     AdminPaymentsApi.byBooking(booking.id)
       .then(p => { if (!cancelled) { setPayment(p); setPaymentState("found"); } })
       .catch(() => { if (!cancelled) setPaymentState("none"); });
+    AdminDocumentsApi.reportFor(booking.id)
+      .then(r => { if (!cancelled) { setReport(r); setReportState("found"); } })
+      .catch(() => { if (!cancelled) setReportState("none"); });
     return () => { cancelled = true; };
   }, [booking.id]);
 
@@ -313,6 +323,71 @@ function BookingDetailModal({ booking, uploading, busyDocId, onClose, onUploadAt
             {payment.razorpayPaymentId && <><dt><CreditCard size={13} style={{ verticalAlign: -2 }} /> Payment id</dt><dd style={{ fontFamily: "monospace", fontSize: 12 }}>{payment.razorpayPaymentId}</dd></>}
             {payment.capturedAt && <><dt>Captured</dt><dd>{formatDateTime(payment.capturedAt)}</dd></>}
           </dl>
+        )}
+
+        {booking.status !== "CANCELLED" && (
+          <>
+            <hr className="detail-divider" />
+            <div className="detail-section-title">Service Report</div>
+            {reportState === "loading" && <div className="skeleton-row" style={{ height: 36 }} />}
+            {reportState === "none" && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                <p className="muted" style={{ fontSize: 13, margin: 0 }}>No service report created yet.</p>
+                <button
+                  type="button"
+                  className="btn btn-ghost sm"
+                  onClick={() => { onClose(); navigate(`/admin/service-reports?bookingId=${booking.id}`); }}
+                >
+                  <ClipboardCheck size={13} /> Create report
+                </button>
+              </div>
+            )}
+            {reportState === "found" && report && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <div>
+                  <b style={{ fontSize: 13 }}>{report.reportNumber}</b>
+                  <span className={`status ${report.published ? "completed" : "pending"}`} style={{ marginLeft: 8 }}>
+                    {report.published ? "Published" : "Draft"}
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost sm"
+                    disabled={reportBusy}
+                    onClick={() => {
+                      setReportBusy(true);
+                      AdminDocumentsApi.viewReport(booking.id, report.fileName)
+                        .catch(e => alert(e instanceof ApiError ? e.message : "Couldn't open report PDF."))
+                        .finally(() => setReportBusy(false));
+                    }}
+                  >
+                    <Eye size={13} /> View PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost sm"
+                    disabled={reportBusy}
+                    onClick={() => {
+                      setReportBusy(true);
+                      AdminDocumentsApi.downloadReport(booking.id, report.fileName)
+                        .catch(e => alert(e instanceof ApiError ? e.message : "Couldn't download report PDF."))
+                        .finally(() => setReportBusy(false));
+                    }}
+                  >
+                    <Download size={13} /> Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost sm"
+                    onClick={() => { onClose(); navigate(`/admin/service-reports?bookingId=${booking.id}`); }}
+                  >
+                    Edit
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

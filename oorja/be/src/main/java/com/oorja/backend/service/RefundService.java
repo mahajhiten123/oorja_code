@@ -10,6 +10,7 @@ import com.oorja.backend.service.RefundCalculationService.Breakdown;
 import com.oorja.backend.service.RefundEligibilityService.Decision;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +64,9 @@ public class RefundService {
     private final RefundPolicyProperties policy;
     private final ApplicationEventPublisher events;
     private final InvoiceService invoiceService;
+
+    @Autowired(required = false)
+    private EmailService emailService;
 
     /** Published after commit so the gateway call happens outside the transaction. */
     public record RefundApprovedEvent(Long refundId) {}
@@ -151,14 +155,27 @@ public class RefundService {
                     "Under our cancellation policy no amount is refundable for this booking.");
             refund.setRejectedAt(LocalDateTime.now());
             refund.setAdminNote(decision.message());
-            return refundRepository.save(refund);
+            Refund saved = refundRepository.save(refund);
+            notifyRefundStatus(saved, "Update on your refund request",
+                    "Under our cancellation policy, no amount is refundable for booking " + booking.getToken() + ". " + decision.message());
+            return saved;
         }
 
+        boolean autoApproved = false;
         if (decision.autoApprovable() && shouldAutoApprove(decision, breakdown)) {
             approveInternal(refund, true, "SYSTEM", "auto-approval policy");
+            autoApproved = true;
         }
 
-        return refundRepository.save(refund);
+        Refund saved = refundRepository.save(refund);
+        if (autoApproved) {
+            notifyRefundStatus(saved, "Refund approved & processing",
+                    "Your refund for booking " + booking.getToken() + " has been approved and is being processed to your original payment method.");
+        } else {
+            notifyRefundStatus(saved, "Refund request received",
+                    "We've received your refund request for booking " + booking.getToken() + ". Our team is reviewing it and will notify you once it is approved.");
+        }
+        return saved;
     }
 
     private boolean shouldAutoApprove(Decision decision, Breakdown breakdown) {
@@ -255,7 +272,10 @@ public class RefundService {
             refund.setAdminNote(note);
         }
         approveInternal(refund, false, "ADMIN", adminLabel);
-        return respond(refundRepository.save(refund));
+        Refund saved = refundRepository.save(refund);
+        notifyRefundStatus(saved, "Refund approved & processing",
+                "Your refund for booking " + saved.getBooking().getToken() + " has been approved and is being sent to your original payment method.");
+        return respond(saved);
     }
 
     private void approveInternal(Refund refund, boolean auto, String actorType, String actorLabel) {
@@ -287,7 +307,12 @@ public class RefundService {
         if (reason != null && !reason.isBlank()) {
             refund.setAdminNote(reason);
         }
-        return respond(refundRepository.save(refund));
+        Refund saved = refundRepository.save(refund);
+        notifyRefundStatus(saved, "Update on your refund request",
+                (reason == null || reason.isBlank())
+                        ? "Your refund request for booking " + saved.getBooking().getToken() + " could not be approved."
+                        : "Your refund request for booking " + saved.getBooking().getToken() + " was not approved: " + reason);
+        return respond(saved);
     }
 
     // =====================================================================
@@ -386,8 +411,9 @@ public class RefundService {
         // A completed refund is a credit note, not an edit to the original
         // invoice. Best-effort: the money has already moved, so a document
         // failure must not roll that back — the invoice sweep will catch it.
+        Invoice creditNote = null;
         try {
-            Invoice creditNote = invoiceService.issueCreditNote(refund);
+            creditNote = invoiceService.issueCreditNote(refund);
             if (creditNote != null) {
                 audit(refund, RefundEventType.NOTE, null, null,
                         "SYSTEM", "billing",
@@ -396,6 +422,61 @@ public class RefundService {
             }
         } catch (Exception e) {
             log.error("Could not issue a credit note for refund {}: {}", refund.getRefundNumber(), e.getMessage());
+        }
+
+        notifyRefundCompleted(refund, creditNote);
+    }
+
+    private void notifyRefundStatus(Refund refund, String title, String message) {
+        if (emailService == null || refund.getCustomer() == null) return;
+        try {
+            String currency = refund.getPayment() != null && refund.getPayment().getCurrency() != null
+                    ? refund.getPayment().getCurrency() : "INR";
+            String bookingToken = refund.getBooking() != null ? refund.getBooking().getToken() : null;
+            emailService.sendRefundStatusEmail(
+                    refund.getCustomer().getEmail(),
+                    refund.getCustomer().getName(),
+                    refund.getRefundNumber(),
+                    bookingToken,
+                    refund.getAmountPaise(),
+                    currency,
+                    title,
+                    message);
+        } catch (Exception e) {
+            log.warn("Couldn't send refund status email for {}: {}", refund.getRefundNumber(), e.getMessage());
+        }
+    }
+
+    private void notifyRefundCompleted(Refund refund, Invoice creditNote) {
+        if (emailService == null || refund.getCustomer() == null) return;
+        try {
+            String currency = refund.getPayment() != null && refund.getPayment().getCurrency() != null
+                    ? refund.getPayment().getCurrency() : "INR";
+            String bookingToken = refund.getBooking() != null ? refund.getBooking().getToken() : null;
+            byte[] pdfBytes = null;
+            String pdfName = null;
+            String creditNoteNumber = null;
+            if (creditNote != null) {
+                creditNoteNumber = creditNote.getInvoiceNumber();
+                try {
+                    pdfBytes = invoiceService.pdf(creditNote);
+                    pdfName = creditNote.fileName();
+                } catch (Exception e) {
+                    log.warn("Couldn't render credit note PDF for refund {}: {}", refund.getRefundNumber(), e.getMessage());
+                }
+            }
+            emailService.sendRefundCompletedEmail(
+                    refund.getCustomer().getEmail(),
+                    refund.getCustomer().getName(),
+                    refund.getRefundNumber(),
+                    bookingToken,
+                    refund.getAmountPaise(),
+                    currency,
+                    creditNoteNumber,
+                    pdfBytes,
+                    pdfName);
+        } catch (Exception e) {
+            log.warn("Couldn't send refund completed email for {}: {}", refund.getRefundNumber(), e.getMessage());
         }
     }
 

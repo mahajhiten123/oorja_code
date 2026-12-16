@@ -4,6 +4,7 @@ import com.oorja.backend.dto.request.ServiceReportRequest;
 import com.oorja.backend.dto.response.InvoiceResponse;
 import com.oorja.backend.dto.response.ServiceReportResponse;
 import com.oorja.backend.entity.Invoice;
+import com.oorja.backend.entity.ServiceReport;
 import com.oorja.backend.security.CurrentUser;
 import com.oorja.backend.service.InvoiceService;
 import com.oorja.backend.service.ServiceReportService;
@@ -50,6 +51,19 @@ public class AdminDocumentController {
     @GetMapping("/bookings/{bookingId}/service-report")
     public ServiceReportResponse report(@PathVariable Long bookingId) {
         return serviceReportService.findForAdmin(bookingId);
+    }
+
+    /** Generates and streams the service report PDF (draft or published) for admin viewing/downloading. */
+    @GetMapping("/bookings/{bookingId}/service-report/pdf")
+    public ResponseEntity<byte[]> reportPdf(@PathVariable Long bookingId,
+                                            @RequestParam(defaultValue = "attachment") String disposition) {
+        ServiceReport report = serviceReportService.getEntityForAdmin(bookingId);
+        String mode = "inline".equalsIgnoreCase(disposition) ? "inline" : "attachment";
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, mode + "; filename=\"" + report.fileName() + "\"")
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=0, no-store")
+                .body(serviceReportService.pdf(report));
     }
 
     /** Save the draft. Safe to call repeatedly as the technician types. */

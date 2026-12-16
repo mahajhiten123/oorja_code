@@ -1,4 +1,4 @@
-import { http, adminHttp, openCustomerFile, type BookingAttachment } from "./api";
+import { http, adminHttp, openAdminFile, openCustomerFile, type BookingAttachment } from "./api";
 
 /**
  * Invoices and service reports.
@@ -91,6 +91,13 @@ export const DocumentsApi = {
   reportFor: (bookingId: number) =>
     http.get<ServiceReport>(`/api/customer/bookings/${bookingId}/service-report`),
 
+  viewReport: (report: ServiceReport) =>
+    openCustomerFile(
+      `/api/customer/bookings/${report.bookingId}/service-report/pdf?disposition=inline`,
+      report.fileName,
+      "view"
+    ),
+
   downloadReport: (report: ServiceReport) =>
     openCustomerFile(
       `/api/customer/bookings/${report.bookingId}/service-report/pdf`,
@@ -109,5 +116,9 @@ export const AdminDocumentsApi = {
   publishReport: (bookingId: number, completeBooking = true) =>
     adminHttp.post<ServiceReport>(
       `/api/admin/bookings/${bookingId}/service-report/publish?completeBooking=${completeBooking}`
-    )
+    ),
+  viewReport: (bookingId: number, fileName?: string) =>
+    openAdminFile(`/api/admin/bookings/${bookingId}/service-report/pdf?disposition=inline`, fileName, "view"),
+  downloadReport: (bookingId: number, fileName?: string) =>
+    openAdminFile(`/api/admin/bookings/${bookingId}/service-report/pdf`, fileName, "download")
 };

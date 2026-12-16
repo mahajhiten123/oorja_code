@@ -1,10 +1,11 @@
-import { AlertTriangle, Calendar, Clock, FileText, MapPin, Paperclip, RotateCcw, ShieldQuestion, UploadCloud, Wallet2, Wrench, X } from "lucide-react";
+import { AlertTriangle, Calendar, ClipboardCheck, Clock, FileText, MapPin, Paperclip, RotateCcw, ShieldQuestion, UploadCloud, Wallet2, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, BookingsApi, PlantsApi, type ApiBooking, type ApiBookingStatus, type Plant, type SlotAvailability } from "../lib/api";
 import { RefundsApi, REFUND_STATUS_CLASS, inr, type Refund } from "../lib/refunds";
 import { addNotification } from "../data/notificationsStore";
 import { AttachmentGallery } from "../components/AttachmentGallery";
+import { ServiceReportModal } from "../components/ServiceReportModal";
 import { RefundTimelineModal } from "../components/RefundTimelineModal";
 import { CancelOrRebookModal } from "../components/CancelOrRebookModal";
 import { RebookFromRefundModal } from "../components/RebookFromRefundModal";
@@ -47,6 +48,7 @@ export function Bookings() {
   const [cancelling, setCancelling] = useState<ApiBooking | null>(null);
   const [viewingRefund, setViewingRefund] = useState<Refund | null>(null);
   const [rebookingRefund, setRebookingRefund] = useState<Refund | null>(null);
+  const [viewingReport, setViewingReport] = useState<ApiBooking | null>(null);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<{ id: number; message: string } | null>(null);
   const [busyDocId, setBusyDocId] = useState<number | null>(null);
@@ -191,8 +193,13 @@ export function Bookings() {
               onDeleteDoc={(attachmentId, fileName) => handleDeleteDoc(b, attachmentId, fileName)}
             />
 
-            {(canCancel || canReschedule) && (
+            {(canCancel || canReschedule || b.status === "COMPLETED") && (
               <div className="booking-actions">
+                {b.status === "COMPLETED" && (
+                  <button onClick={() => setViewingReport(b)}>
+                    <ClipboardCheck size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> View service report
+                  </button>
+                )}
                 {canReschedule && <button onClick={() => setRescheduling(b)} disabled={busyId === b.id}><RotateCcw size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> Reschedule</button>}
                 {canCancel && <button className="danger" onClick={() => setCancelling(b)} disabled={busyId === b.id}><X size={13} style={{ verticalAlign: -2, marginRight: 4 }} /> {busyId === b.id ? "Cancelling…" : "Cancel"}</button>}
               </div>
@@ -223,6 +230,7 @@ export function Bookings() {
         }}
       />
     )}
+    {viewingReport && <ServiceReportModal booking={viewingReport} onClose={() => setViewingReport(null)} />}
   </div>;
 }
 

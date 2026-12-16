@@ -24,6 +24,7 @@ import com.oorja.backend.repository.PaymentTransactionRepository;
 import com.oorja.backend.repository.QuotationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -78,6 +79,9 @@ public class PaymentService {
     private final CodeGeneratorService codeGeneratorService;
     private final SlotService slotService;
     private final PlatformTransactionManager transactionManager;
+
+    @Autowired(required = false)
+    private InvoiceService invoiceService;
 
     /**
      * How long an UNPAID order keeps its seat. Long enough to finish a UPI/netbanking flow, short enough
@@ -427,6 +431,10 @@ public class PaymentService {
                 .providerTransactionId(razorpayPaymentId)
                 .metadata("source=" + source)
                 .build());
+
+        if (payment.getBooking() != null) {
+            issueInvoiceAndReceiptEmail(payment);
+        }
     }
 
     // ===================================================================
@@ -459,6 +467,18 @@ public class PaymentService {
     public void linkToBooking(Payment payment, com.oorja.backend.entity.Booking booking) {
         payment.setBooking(booking);
         paymentRepository.save(payment);
+        issueInvoiceAndReceiptEmail(payment);
+    }
+
+    private void issueInvoiceAndReceiptEmail(Payment payment) {
+        if (invoiceService == null || payment.getStatus() != PaymentStatus.CAPTURED) {
+            return;
+        }
+        try {
+            invoiceService.issueForPayment(payment);
+        } catch (Exception e) {
+            log.warn("Could not issue/email invoice for payment {}: {}", payment.getPaymentNumber(), e.getMessage());
+        }
     }
 
     /**

@@ -166,7 +166,7 @@ public class EmailService {
                 + p("You can check its status any time from your account.");
 
         sendHtml(toEmail, subject, "Request received", bodyHtml,
-                "Track your request", frontendBaseUrl + "/login", "quotation request received " + quotationNumber);
+                "Track your request", frontendBaseUrl + "/quotations", "quotation request received " + quotationNumber);
     }
 
     /** Lets the admin/support inbox know a new quotation request needs pricing. Internal — plain text. */
@@ -214,11 +214,11 @@ public class EmailService {
                         "Quotation number", quotationNumber,
                         "Quoted amount", rupees(amount),
                         "Valid until", validUntil != null ? validUntil.format(DATE) : null)
-                + (notes != null && !notes.isBlank() ? p("Notes: " + notes) : "")
+                + (notes != null && !notes.isBlank() ? p("Notes: " + escape(notes)) : "")
                 + p("Log in to your account to view the full breakdown and accept the quote.");
 
         sendHtml(toEmail, subject, "Your quotation is ready", bodyHtml,
-                "View quotation", frontendBaseUrl + "/login", "quotation email " + quotationNumber);
+                "View quotation", frontendBaseUrl + "/quotations", "quotation email " + quotationNumber);
     }
 
     // =====================================================================
@@ -236,11 +236,49 @@ public class EmailService {
                         "Amount", formatPaise(totalPaise, currency),
                         "Receipt", invoiceNumber,
                         "Paid on", paidAt != null ? paidAt.format(DATETIME) : null)
-                + p("The receipt is attached to this email as a PDF, and is also available any time under Payments in your account.");
+                + p("The receipt is attached to this email as a PDF, and is also available any time under Invoices in your account.");
 
         sendHtmlWithAttachment(toEmail, subject, "Payment received", bodyHtml,
-                "Download receipt", frontendBaseUrl + "/login",
+                "View invoices", frontendBaseUrl + "/invoices",
                 pdfBytes, pdfFileName, "payment receipt " + invoiceNumber);
+    }
+
+    /** Notifies the customer when a refund is requested, approved, or rejected. */
+    public void sendRefundStatusEmail(String toEmail, String customerName, String refundNumber,
+                                      String bookingToken, long amountPaise, String currency,
+                                      String statusTitle, String statusMessage) {
+        String subject = statusTitle + " \u2014 " + refundNumber;
+        String bodyHtml = p("Hi " + escape(nameOrFallback(customerName)) + ",")
+                + p(escape(statusMessage))
+                + detailsTable(
+                        "Refund reference", refundNumber,
+                        "Booking", bookingToken,
+                        "Refund amount", formatPaise(amountPaise, currency))
+                + p("You can track live updates any time under Refunds in your account.");
+
+        sendHtml(toEmail, subject, statusTitle, bodyHtml,
+                "Track refund", frontendBaseUrl + "/refunds", "refund status " + refundNumber);
+    }
+
+    /** Notifies the customer once a refund settles, attaching the credit note PDF when issued. */
+    public void sendRefundCompletedEmail(String toEmail, String customerName, String refundNumber,
+                                         String bookingToken, long amountPaise, String currency,
+                                         String creditNoteNumber, byte[] pdfBytes, String pdfFileName) {
+        String subject = "Your refund is complete \u2014 " + refundNumber;
+        String bodyHtml = p("Hi " + escape(nameOrFallback(customerName)) + ",")
+                + p("Your refund has been processed. Depending on your bank, it can take a few working days to appear on your statement.")
+                + detailsTable(
+                        "Refund reference", refundNumber,
+                        "Booking", bookingToken,
+                        "Refund amount", formatPaise(amountPaise, currency),
+                        "Credit note", creditNoteNumber)
+                + p(pdfBytes != null && pdfBytes.length > 0
+                        ? "Your credit note is attached as a PDF and is also available under Invoices & Refunds in your account."
+                        : "You can view the settlement record any time under Refunds in your account.");
+
+        sendHtmlWithAttachment(toEmail, subject, "Refund completed", bodyHtml,
+                "View refund", frontendBaseUrl + "/refunds",
+                pdfBytes, pdfFileName, "refund completed " + refundNumber);
     }
 
     /** Sends the completed service report PDF to the customer once an admin publishes it. */
@@ -252,10 +290,10 @@ public class EmailService {
                 + detailsTable(
                         "Report number", reportNumber,
                         "Booking", bookingToken)
-                + p("It's attached to this email as a PDF, and is also available any time under Bookings in your account.");
+                + p("It's attached to this email as a PDF, and is also available any time under Bookings & Service Reports in your account.");
 
         sendHtmlWithAttachment(toEmail, subject, "Your service report is ready", bodyHtml,
-                "View report", frontendBaseUrl + "/login",
+                "View report", frontendBaseUrl + "/service-reports",
                 pdfBytes, pdfFileName, "service report " + reportNumber);
     }
 
@@ -573,6 +611,7 @@ public class EmailService {
             if (usesResend()) {
                 sendViaResend(to, subject, htmlDocument(title, bodyHtml, ctaLabel, ctaUrl), null,
                         company.getEmail(), pdfFileName, pdfBytes, true);
+                log.info("Sent {} to {} via resend", what, maskEmail(to));
                 return;
             }
             MimeMessage mime = mailSender.createMimeMessage();
@@ -602,6 +641,7 @@ public class EmailService {
             }
 
             mailSender.send(mime);
+            log.info("Sent {} to {} via smtp", what, maskEmail(to));
         } catch (Exception e) {
             // Same trade-off throughout this class: the underlying record
             // (quotation, receipt, report) already exists regardless of

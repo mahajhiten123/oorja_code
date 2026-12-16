@@ -106,4 +106,28 @@ class EmailServiceResendTest {
         assertThatThrownBy(() -> s.sendOtpEmail("a@x.com", "111111", "log in")).isInstanceOf(RuntimeException.class);
         assertThat(body.get()).isNull();
     }
+
+    @Test
+    void quotationPaymentRefundAndServiceReportEmailsPostToResend() {
+        EmailService s = service("re_test_key");
+        ReflectionTestUtils.setField(s, "frontendBaseUrl", "https://oorja-on-move.vercel.app");
+
+        s.sendQuotationRequestReceivedEmail("c@x.com", "Rahul", "QT-1", "Solar Installation", "TKN-1");
+        assertThat(body.get()).contains("QT-1").contains("/quotations");
+
+        s.sendQuotationEmail("c@x.com", "Rahul", "QT-1", new java.math.BigDecimal("45000"), java.time.LocalDate.of(2026, 12, 31), "Site ready");
+        assertThat(body.get()).contains("QT-1").contains("45000").contains("/quotations");
+
+        s.sendPaymentReceiptEmail("c@x.com", "Rahul", "INV-1", 295000L, "INR", java.time.LocalDateTime.now(), new byte[]{1, 2, 3}, "INV-1.pdf");
+        assertThat(body.get()).contains("INV-1.pdf").contains("/invoices");
+
+        s.sendRefundStatusEmail("c@x.com", "Rahul", "RFD-1", "TKN-1", 295000L, "INR", "Refund approved", "Being processed.");
+        assertThat(body.get()).contains("RFD-1").contains("/refunds");
+
+        s.sendRefundCompletedEmail("c@x.com", "Rahul", "RFD-1", "TKN-1", 295000L, "INR", "CN-1", new byte[]{4, 5, 6}, "CN-1.pdf");
+        assertThat(body.get()).contains("CN-1.pdf").contains("/refunds");
+
+        s.sendServiceReportEmail("c@x.com", "Rahul", "SR-1", "TKN-1", new byte[]{7, 8, 9}, "SR-1.pdf");
+        assertThat(body.get()).contains("SR-1.pdf").contains("/service-reports");
+    }
 }

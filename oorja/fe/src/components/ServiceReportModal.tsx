@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Calendar, Check, Download, TrendingUp, User, Wrench, X } from "lucide-react";
+import { AlertTriangle, Calendar, Check, Download, Eye, TrendingUp, User, Wrench, X } from "lucide-react";
 import { ApiError, type ApiBooking } from "../lib/api";
 import { DocumentsApi, parseChecklist, type ServiceReport } from "../lib/documents";
 import { AttachmentGallery } from "./AttachmentGallery";
@@ -29,13 +29,18 @@ export function ServiceReportModal({ booking, onClose }: { booking: ApiBooking; 
       .finally(() => setLoading(false));
   }, [booking.id]);
 
-  const download = async () => {
+  const openPdf = async (mode: "view" | "download") => {
     if (!report) return;
     setBusy(true);
+    setError(null);
     try {
-      await DocumentsApi.downloadReport(report);
+      if (mode === "view") {
+        await DocumentsApi.viewReport(report);
+      } else {
+        await DocumentsApi.downloadReport(report);
+      }
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't download the report.");
+      setError(e instanceof ApiError ? e.message : "Couldn't open the report.");
     } finally {
       setBusy(false);
     }
@@ -117,9 +122,14 @@ export function ServiceReportModal({ booking, onClose }: { booking: ApiBooking; 
 
             {error && <p className="form-error">{error}</p>}
 
-            <button className="btn btn-primary full" onClick={download} disabled={busy}>
-              <Download size={15} style={{ verticalAlign: -3 }} /> {busy ? "Preparing…" : "Download report (PDF)"}
-            </button>
+            <div className="modal-actions">
+              <button className="btn btn-ghost full" onClick={() => openPdf("view")} disabled={busy}>
+                <Eye size={15} style={{ verticalAlign: -3 }} /> View PDF
+              </button>
+              <button className="btn btn-primary full" onClick={() => openPdf("download")} disabled={busy}>
+                <Download size={15} style={{ verticalAlign: -3 }} /> {busy ? "Preparing…" : "Download report (PDF)"}
+              </button>
+            </div>
           </>
         )}
       </div>
