@@ -29,6 +29,15 @@ public interface StorageProvider {
      */
     String store(MultipartFile file, String keyPrefix);
 
+    /**
+     * Returns a direct delivery URL for this object (e.g. a Cloudflare R2
+     * custom-domain CDN URL or short-lived presigned GET URL), or {@code null}
+     * if files should be streamed through the authenticated backend endpoints.
+     */
+    default String resolveUrl(String storageKey) {
+        return null;
+    }
+
     /** Resolves a stored object for streaming back to the client. */
     Resource load(String storageKey);
 

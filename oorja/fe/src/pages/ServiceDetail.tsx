@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useAuthModal } from "../auth/AuthModalContext";
 import { ApiError, BookingsApi, PlantsApi, ServiceCatalogApi, type Plant, type SlotAvailability } from "../lib/api";
 import { AddPlantModal } from "../components/AddPlantModal";
+import { LocalFilePreviews } from "../components/AttachmentGallery";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -196,7 +197,12 @@ export function ServiceDetail() {
         {needsImage && <>
           <label>Site / project details<textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Tell us your capacity, site type and requirements..." /></label>
           <label className="upload"><Upload size={18} /><span>Upload site photos / documents</span><input type="file" multiple accept="image/*,.pdf" onChange={e => setFiles(e.target.files)} /></label>
-          {files && files.length > 0 && <p className="field-hint">{files.length} file{files.length > 1 ? "s" : ""} selected</p>}
+          {files && files.length > 0 && (
+            <>
+              <p className="field-hint">{files.length} file{files.length > 1 ? "s" : ""} selected</p>
+              <LocalFilePreviews files={Array.from(files)} />
+            </>
+          )}
           {touched && imageMissing && <p className="field-error"><AlertCircle size={14} /> Please upload at least one site photo or document to request a quotation.</p>}
         </>}
 

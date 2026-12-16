@@ -2,6 +2,7 @@ package com.oorja.backend.dto.response;
 
 import com.oorja.backend.entity.BookingAttachment;
 import com.oorja.backend.entity.ServiceReport;
+import com.oorja.backend.storage.StorageProvider;
 import lombok.Builder;
 import lombok.Data;
 
@@ -49,6 +50,11 @@ public class ServiceReportResponse {
     private List<BookingAttachmentResponse> attachments;
 
     public static ServiceReportResponse from(ServiceReport r, List<BookingAttachment> attachments) {
+        return from(r, attachments, null);
+    }
+
+    public static ServiceReportResponse from(ServiceReport r, List<BookingAttachment> attachments,
+                                             StorageProvider storageProvider) {
         return ServiceReportResponse.builder()
                 .id(r.getId())
                 .reportNumber(r.getReportNumber())
@@ -78,7 +84,7 @@ public class ServiceReportResponse {
                 .preparedBy(r.getPreparedBy())
                 .fileName(r.fileName())
                 .attachments(attachments == null ? List.of()
-                        : attachments.stream().map(BookingAttachmentResponse::from).toList())
+                        : attachments.stream().map(a -> BookingAttachmentResponse.from(a, storageProvider)).toList())
                 .build();
     }
 }

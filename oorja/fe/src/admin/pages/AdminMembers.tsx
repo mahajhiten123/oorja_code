@@ -1,6 +1,7 @@
 import { AlertTriangle, Calendar, CheckCircle2, Clock, MapPin, Search, Sun, X, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AdminMembersApi, ApiError, type AdminMember, type ApiBooking } from "../../lib/api";
+import { AttachmentGallery } from "../../components/AttachmentGallery";
 
 type BookingTab = "upcoming" | "completed" | "cancelled";
 
@@ -140,9 +141,9 @@ function MemberDetailModal({ member, onClose }: { member: AdminMember; onClose: 
                 <span><MapPin size={14} /> {b.plantName}</span>
               </div>
               {b.attachments.length > 0 && (
-                <p style={{ fontSize: 12, color: "var(--muted)", margin: "6px 0 0" }}>
-                  {b.attachments.length} file{b.attachments.length > 1 ? "s" : ""} attached
-                </p>
+                <div style={{ marginTop: 8 }}>
+                  <AttachmentGallery attachments={b.attachments} role="admin" compact />
+                </div>
               )}
             </div>
           ))}

@@ -2,11 +2,11 @@ package com.oorja.backend.storage;
 
 import com.oorja.backend.exception.ApiException;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -20,15 +20,19 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.Duration;
 
 /**
  * Stores files in an S3-compatible object store — AWS S3, Cloudflare R2,
@@ -83,32 +87,90 @@ public class S3StorageProvider implements StorageProvider {
     @Value("${app.storage.s3.path-style:true}")
     private boolean pathStyle;
 
+    /** Optional public CDN / custom-domain prefix (e.g. Cloudflare R2 r2.dev or custom domain). */
+    @Value("${app.storage.s3.public-url-prefix:}")
+    private String publicUrlPrefix;
+
+    @Value("${app.storage.s3.presign-minutes:60}")
+    private long presignMinutes;
+
     private S3Client client;
+    private S3Presigner presigner;
 
     @PostConstruct
     public void init() {
         if (bucket.isBlank()) {
             throw new IllegalStateException(
-                    "app.storage.provider=s3 but app.storage.s3.bucket (env: STORAGE_S3_BUCKET) is not set.");
+                    "app.storage.provider=s3 but app.storage.s3.bucket (env: STORAGE_S3_BUCKET / CLOUDFLARE_R2_BUCKET) is not set.");
         }
         if (accessKey.isBlank() || secretKey.isBlank()) {
             throw new IllegalStateException(
                     "app.storage.provider=s3 but STORAGE_S3_ACCESS_KEY / STORAGE_S3_SECRET_KEY are not set.");
         }
 
+        var credentials = StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey));
+        var awsRegion = Region.of(region);
+
         var builder = S3Client.builder()
-                .region(Region.of(region))
-                .credentialsProvider(StaticCredentialsProvider.create(
-                        AwsBasicCredentials.create(accessKey, secretKey)))
+                .region(awsRegion)
+                .credentialsProvider(credentials)
                 .forcePathStyle(pathStyle);
 
+        var presignerBuilder = S3Presigner.builder()
+                .region(awsRegion)
+                .credentialsProvider(credentials)
+                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(pathStyle).build());
+
         if (!endpoint.isBlank()) {
-            builder = builder.endpointOverride(URI.create(endpoint));
+            URI endpointUri = URI.create(endpoint.trim());
+            builder = builder.endpointOverride(endpointUri);
+            presignerBuilder = presignerBuilder.endpointOverride(endpointUri);
         }
 
         this.client = builder.build();
-        log.info("Object storage ready: bucket={} region={} endpoint={}",
-                bucket, region, endpoint.isBlank() ? "(aws default)" : endpoint);
+        this.presigner = presignerBuilder.build();
+        log.info("Object storage ready: bucket={} region={} endpoint={} publicPrefix={}",
+                bucket, region, endpoint.isBlank() ? "(aws default)" : endpoint,
+                (publicUrlPrefix == null || publicUrlPrefix.isBlank()) ? "(presigned)" : publicUrlPrefix);
+    }
+
+    @PreDestroy
+    public void close() {
+        if (presigner != null) presigner.close();
+        if (client != null) client.close();
+    }
+
+    @Override
+    public String resolveUrl(String storageKey) {
+        if (storageKey == null || storageKey.isBlank()) {
+            return null;
+        }
+        String cleanKey = storageKey.startsWith("/") ? storageKey.substring(1) : storageKey;
+        if (publicUrlPrefix != null && !publicUrlPrefix.isBlank()) {
+            String prefix = publicUrlPrefix.trim();
+            while (prefix.endsWith("/")) {
+                prefix = prefix.substring(0, prefix.length() - 1);
+            }
+            return prefix + "/" + cleanKey;
+        }
+        if (presigner == null) {
+            return null;
+        }
+        try {
+            long ttlMinutes = presignMinutes > 0 ? presignMinutes : 60;
+            GetObjectRequest getReq = GetObjectRequest.builder()
+                    .bucket(bucket)
+                    .key(cleanKey)
+                    .build();
+            GetObjectPresignRequest presignReq = GetObjectPresignRequest.builder()
+                    .signatureDuration(Duration.ofMinutes(ttlMinutes))
+                    .getObjectRequest(getReq)
+                    .build();
+            return presigner.presignGetObject(presignReq).url().toString();
+        } catch (Exception e) {
+            log.warn("Couldn't generate presigned URL for {}: {}", storageKey, e.getMessage());
+            return null;
+        }
     }
 
     /**

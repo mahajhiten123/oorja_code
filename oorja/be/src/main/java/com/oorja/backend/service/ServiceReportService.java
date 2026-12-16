@@ -11,6 +11,7 @@ import com.oorja.backend.exception.ApiException;
 import com.oorja.backend.repository.BookingAttachmentRepository;
 import com.oorja.backend.repository.BookingRepository;
 import com.oorja.backend.repository.ServiceReportRepository;
+import com.oorja.backend.storage.StorageProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,7 @@ public class ServiceReportService {
     private final ServiceReportPdfRenderer renderer;
     private final CodeGeneratorService codeGenerator;
     private final EmailService emailService;
+    private final StorageProvider storageProvider;
 
     // ---------- Admin / technician ----------
 
@@ -79,7 +81,7 @@ public class ServiceReportService {
         report.setCustomerRemarks(request.customerRemarks());
         report.setPreparedBy(preparedBy);
 
-        return ServiceReportResponse.from(reportRepository.save(report), attachmentsFor(bookingId));
+        return ServiceReportResponse.from(reportRepository.save(report), attachmentsFor(bookingId), storageProvider);
     }
 
     /**
@@ -131,20 +133,20 @@ public class ServiceReportService {
             }
         }
 
-        return ServiceReportResponse.from(report, attachmentsFor(bookingId));
+        return ServiceReportResponse.from(report, attachmentsFor(bookingId), storageProvider);
     }
 
     @Transactional(readOnly = true)
     public ServiceReportResponse findForAdmin(Long bookingId) {
         ServiceReport report = reportRepository.findByBookingId(bookingId)
                 .orElseThrow(() -> ApiException.notFound("No service report for this booking yet."));
-        return ServiceReportResponse.from(report, attachmentsFor(bookingId));
+        return ServiceReportResponse.from(report, attachmentsFor(bookingId), storageProvider);
     }
 
     @Transactional(readOnly = true)
     public List<ServiceReportResponse> findAllForAdmin() {
         return reportRepository.findAllByOrderByServiceDateDesc().stream()
-                .map(r -> ServiceReportResponse.from(r, attachmentsFor(r.getBooking().getId())))
+                .map(r -> ServiceReportResponse.from(r, attachmentsFor(r.getBooking().getId()), storageProvider))
                 .toList();
     }
 
@@ -153,7 +155,7 @@ public class ServiceReportService {
     @Transactional(readOnly = true)
     public List<ServiceReportResponse> findForCustomer(Long customerId) {
         return reportRepository.findByCustomerIdAndPublishedTrueOrderByServiceDateDesc(customerId).stream()
-                .map(r -> ServiceReportResponse.from(r, attachmentsFor(r.getBooking().getId())))
+                .map(r -> ServiceReportResponse.from(r, attachmentsFor(r.getBooking().getId()), storageProvider))
                 .toList();
     }
 
@@ -174,7 +176,7 @@ public class ServiceReportService {
     @Transactional(readOnly = true)
     public ServiceReportResponse getPublishedResponse(Long bookingId, Long customerId) {
         ServiceReport report = getPublishedForCustomer(bookingId, customerId);
-        return ServiceReportResponse.from(report, attachmentsFor(bookingId));
+        return ServiceReportResponse.from(report, attachmentsFor(bookingId), storageProvider);
     }
 
     @Transactional(readOnly = true)

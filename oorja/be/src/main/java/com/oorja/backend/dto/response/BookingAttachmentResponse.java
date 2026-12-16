@@ -3,6 +3,7 @@ package com.oorja.backend.dto.response;
 import com.oorja.backend.entity.BookingAttachment;
 import com.oorja.backend.entity.enums.BookingStatus;
 import com.oorja.backend.entity.enums.SubjectType;
+import com.oorja.backend.storage.StorageProvider;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,6 +22,8 @@ public class BookingAttachmentResponse {
     private String url;
     /** Customer-authenticated download/view URL for the same file, relative to the API base. */
     private String customerUrl;
+    /** Direct CDN or presigned URL when backed by Cloudflare R2 / S3, otherwise null. */
+    private String fileUrl;
     /** True for ops-generated service reports / completion documents, which customers can never delete. */
     private boolean officialDocument;
     /**
@@ -31,6 +34,11 @@ public class BookingAttachmentResponse {
     private boolean customerDeletable;
 
     public static BookingAttachmentResponse from(BookingAttachment a) {
+        return from(a, null);
+    }
+
+    public static BookingAttachmentResponse from(BookingAttachment a, StorageProvider storageProvider) {
+        String resolvedUrl = storageProvider != null ? storageProvider.resolveUrl(a.getStorageKey()) : null;
         return BookingAttachmentResponse.builder()
                 .id(a.getId())
                 .fileName(a.getFileName())
@@ -38,6 +46,7 @@ public class BookingAttachmentResponse {
                 .sizeBytes(a.getSizeBytes())
                 .url("/api/admin/bookings/attachments/" + a.getId())
                 .customerUrl("/api/customer/bookings/attachments/" + a.getId())
+                .fileUrl(resolvedUrl)
                 .officialDocument(a.isOfficialDocument())
                 .customerDeletable(customerDeletable(a))
                 .build();

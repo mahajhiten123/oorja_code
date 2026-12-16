@@ -253,10 +253,14 @@ async function requestOnce<T>(path: string, options: RequestOptions = {}, allowR
   return data as T;
 }
 
-/** Fetches an admin-protected file (e.g. a booking attachment) with the admin token and opens it in a new tab. */
-export async function openAdminFile(path: string): Promise<void> {
+/**
+ * Fetches an authenticated attachment (customer or admin) with the role's
+ * bearer token, refreshing once on 401, and returns a local blob: URL.
+ * Callers displaying it inside <img> should revoke the returned URL on cleanup.
+ */
+export async function fetchProtectedFileBlobUrl(path: string, role: "customer" | "admin"): Promise<string> {
   const fetchOnce = async () => {
-    const token = getAdminToken();
+    const token = role === "admin" ? getAdminToken() : getToken();
     try {
       return await fetch(`${API_BASE_URL}${path}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -267,19 +271,34 @@ export async function openAdminFile(path: string): Promise<void> {
   };
 
   let res = await fetchOnce();
-  if (res.status === 401 && (await refreshSession("admin"))) {
+  if (res.status === 401 && (await refreshSession(role))) {
     res = await fetchOnce();
   }
   if (!res.ok) {
     if (res.status === 401) {
-      clearSession("admin");
-      onAdminUnauthorized.handler?.();
+      clearSession(role);
+      if (role === "admin") onAdminUnauthorized.handler?.();
+      else onUnauthorized.handler?.();
     }
     throw new ApiError(`Couldn't load this file (${res.status}).`, res.status);
   }
   const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank", "noopener,noreferrer");
+  return URL.createObjectURL(blob);
+}
+
+/** Fetches an admin-protected file (e.g. a booking attachment) with the admin token and opens it in a new tab. */
+export async function openAdminFile(path: string, fileName?: string, mode: "view" | "download" = "view"): Promise<void> {
+  const url = await fetchProtectedFileBlobUrl(path, "admin");
+  if (mode === "download") {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName || "download";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 }
 
 /**
@@ -288,30 +307,7 @@ export async function openAdminFile(path: string): Promise<void> {
  * forces a save-as with the file's original name.
  */
 export async function openCustomerFile(path: string, fileName?: string, mode: "view" | "download" = "view"): Promise<void> {
-  const fetchOnce = async () => {
-    const token = getToken();
-    try {
-      return await fetch(`${API_BASE_URL}${path}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-    } catch {
-      throw new ApiError(`Could not reach the server at ${API_BASE_URL}.`, 0);
-    }
-  };
-
-  let res = await fetchOnce();
-  if (res.status === 401 && (await refreshSession("customer"))) {
-    res = await fetchOnce();
-  }
-  if (!res.ok) {
-    if (res.status === 401) {
-      clearSession("customer");
-      onUnauthorized.handler?.();
-    }
-    throw new ApiError(`Couldn't load this file (${res.status}).`, res.status);
-  }
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
+  const url = await fetchProtectedFileBlobUrl(path, "customer");
   if (mode === "download") {
     const a = document.createElement("a");
     a.href = url;
@@ -353,6 +349,8 @@ export type BookingAttachment = {
   sizeBytes: number | null;
   url: string;
   customerUrl: string;
+  /** Direct Cloudflare R2 CDN / presigned URL when configured on the backend. */
+  fileUrl?: string | null;
   /** Ops-generated service report / completion document — customers can never delete these. */
   officialDocument: boolean;
   /** Whether the owning customer may delete this file (own upload, booking not completed). */
@@ -692,6 +690,16 @@ export const AdminBookingsApi = {
     adminHttp.post<ApiBooking>(`/api/admin/bookings/${id}/complete`, { notes }),
   cancel: (id: number, reason?: string) =>
     adminHttp.post<ApiBooking>(`/api/admin/bookings/${id}/cancel`, { reason }),
+  /** Admins can upload photos/documents (e.g. site/completion photos) to a booking. */
+  addAttachments: (id: number, files: File[]) => {
+    const form = new FormData();
+    files.forEach(f => form.append("files", f));
+    return request<ApiBooking>(`/api/admin/bookings/${id}/attachments`, {
+      method: "POST",
+      body: form,
+      tokenKey: "admin"
+    });
+  },
   /** Admins can delete any attachment. Soft delete server-side, with the reason kept on the audit record. */
   deleteAttachment: (attachmentId: number, reason?: string) =>
     request<{ success: boolean; message: string }>(`/api/admin/bookings/attachments/${attachmentId}`, {

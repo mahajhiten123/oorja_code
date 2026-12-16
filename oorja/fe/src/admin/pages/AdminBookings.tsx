@@ -1,6 +1,7 @@
-import { AlertTriangle, Banknote, Calendar, CheckCircle2, Clock, CreditCard, Eye, MapPin, Paperclip, Receipt, Trash2, UserCog, Wrench, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { AdminBookingsApi, AdminPaymentsApi, AdminTechniciansApi, ApiError, openAdminFile, type AdminPayment, type ApiBooking, type ApiBookingStatus, type Technician } from "../../lib/api";
+import { AlertTriangle, Banknote, Calendar, CheckCircle2, Clock, CreditCard, Eye, MapPin, Receipt, UploadCloud, UserCog, Wrench, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AdminBookingsApi, AdminPaymentsApi, AdminTechniciansApi, ApiError, type AdminPayment, type ApiBooking, type ApiBookingStatus, type Technician } from "../../lib/api";
+import { AttachmentGallery } from "../../components/AttachmentGallery";
 
 function money(paise: number) {
   return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -40,6 +41,7 @@ export function AdminBookings() {
   const [completing, setCompleting] = useState<ApiBooking | null>(null);
   const [viewing, setViewing] = useState<ApiBooking | null>(null);
   const [busyDocId, setBusyDocId] = useState<number | null>(null);
+  const [uploadingId, setUploadingId] = useState<number | null>(null);
 
   const load = () => {
     setError(null);
@@ -73,6 +75,20 @@ export function AdminBookings() {
       alert(e instanceof ApiError ? e.message : "Couldn't delete this file.");
     } finally {
       setBusyDocId(null);
+    }
+  };
+
+  const handleUploadAttachments = async (bookingId: number, files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingId(bookingId);
+    try {
+      const updated = await AdminBookingsApi.addAttachments(bookingId, Array.from(files));
+      setBookings(prev => (prev ?? []).map(x => (x.id === updated.id ? updated : x)));
+      setViewing(v => (v && v.id === updated.id ? updated : v));
+    } catch (e) {
+      alert(e instanceof ApiError ? e.message : "Couldn't upload this file.");
+    } finally {
+      setUploadingId(null);
     }
   };
 
@@ -141,28 +157,14 @@ export function AdminBookings() {
               </p>
               {b.notes && <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "4px 0 0" }}>Note: {b.notes}</p>}
               {b.attachments.length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                  {b.attachments.map(a => (
-                    <span key={a.id} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-                      <button
-                        className="btn btn-ghost sm"
-                        style={{ fontSize: 11.5, padding: "5px 9px" }}
-                        onClick={() => openAdminFile(a.url).catch(e => alert(e instanceof ApiError ? e.message : "Couldn't open this file."))}
-                      >
-                        <Paperclip size={11} style={{ verticalAlign: -1, marginRight: 4 }} />
-                        {a.fileName}
-                      </button>
-                      <button
-                        className="btn btn-ghost sm danger"
-                        style={{ fontSize: 11.5, padding: "5px 7px" }}
-                        title="Delete file"
-                        disabled={busyDocId === a.id}
-                        onClick={() => handleDeleteAttachment(b.id, a.id, a.fileName)}
-                      >
-                        <Trash2 size={11} />
-                      </button>
-                    </span>
-                  ))}
+                <div style={{ marginTop: 10 }}>
+                  <AttachmentGallery
+                    attachments={b.attachments}
+                    role="admin"
+                    busyId={busyDocId}
+                    compact
+                    onDelete={(attachmentId, fileName) => handleDeleteAttachment(b.id, attachmentId, fileName)}
+                  />
                 </div>
               )}
               {(canAssign || canComplete || canCancel) && (
@@ -186,7 +188,10 @@ export function AdminBookings() {
       {viewing && (
         <BookingDetailModal
           booking={viewing}
+          uploading={uploadingId === viewing.id}
+          busyDocId={busyDocId}
           onClose={() => setViewing(null)}
+          onUploadAttachments={files => handleUploadAttachments(viewing.id, files)}
           onDeleteAttachment={(attachmentId, fileName) => handleDeleteAttachment(viewing.id, attachmentId, fileName)}
         />
       )}
@@ -194,13 +199,17 @@ export function AdminBookings() {
   );
 }
 
-function BookingDetailModal({ booking, onClose, onDeleteAttachment }: {
+function BookingDetailModal({ booking, uploading, busyDocId, onClose, onUploadAttachments, onDeleteAttachment }: {
   booking: ApiBooking;
+  uploading: boolean;
+  busyDocId: number | null;
   onClose: () => void;
+  onUploadAttachments: (files: FileList | null) => void;
   onDeleteAttachment: (attachmentId: number, fileName: string) => void;
 }) {
   const [payment, setPayment] = useState<AdminPayment | null>(null);
   const [paymentState, setPaymentState] = useState<"loading" | "found" | "none">("loading");
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -249,34 +258,42 @@ function BookingDetailModal({ booking, onClose, onDeleteAttachment }: {
           </>
         )}
 
-        {booking.attachments.length > 0 && (
-          <>
-            <hr className="detail-divider" />
-            <div className="detail-section-title">Attachments</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {booking.attachments.map(a => (
-                <span key={a.id} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-                  <button
-                    className="btn btn-ghost sm"
-                    style={{ fontSize: 11.5, padding: "5px 9px" }}
-                    onClick={() => openAdminFile(a.url).catch(e => alert(e instanceof ApiError ? e.message : "Couldn't open this file."))}
-                  >
-                    <Paperclip size={11} style={{ verticalAlign: -1, marginRight: 4 }} />
-                    {a.fileName}
-                  </button>
-                  <button
-                    className="btn btn-ghost sm danger"
-                    style={{ fontSize: 11.5, padding: "5px 7px" }}
-                    title="Delete file"
-                    onClick={() => onDeleteAttachment(a.id, a.fileName)}
-                  >
-                    <Trash2 size={11} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          </>
-        )}
+        <>
+          <hr className="detail-divider" />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <div className="detail-section-title" style={{ margin: 0 }}>Attachments &amp; Photos</div>
+            <button
+              type="button"
+              className="btn btn-ghost sm"
+              disabled={uploading}
+              onClick={() => uploadInputRef.current?.click()}
+            >
+              <UploadCloud size={13} /> {uploading ? "Uploading…" : "Upload photo"}
+            </button>
+            <input
+              ref={uploadInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf"
+              style={{ display: "none" }}
+              onChange={e => {
+                onUploadAttachments(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          {booking.attachments.length > 0 ? (
+            <AttachmentGallery
+              attachments={booking.attachments}
+              role="admin"
+              busyId={busyDocId}
+              compact
+              onDelete={onDeleteAttachment}
+            />
+          ) : (
+            <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>No photos or files uploaded yet.</p>
+          )}
+        </>
 
         <hr className="detail-divider" />
         <div className="detail-section-title">Payment</div>

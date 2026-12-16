@@ -29,10 +29,23 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         generateValue: true
+      # Cloudflare R2 object storage (set STORAGE_PROVIDER=cloudflare and R2 values in Render dashboard)
       - key: STORAGE_PROVIDER
-        value: local
+        sync: false
       - key: UPLOAD_DIR
         value: /tmp/oorja-uploads
+      - key: CLOUDFLARE_R2_BUCKET
+        value: oorja-uploads
+      - key: CLOUDFLARE_R2_REGION
+        value: auto
+      - key: CLOUDFLARE_R2_ENDPOINT
+        sync: false
+      - key: CLOUDFLARE_R2_ACCESS_KEY
+        sync: false
+      - key: CLOUDFLARE_R2_SECRET_KEY
+        sync: false
+      - key: CLOUDFLARE_R2_PUBLIC_URL_PREFIX
+        sync: false
       # Email OTP via Resend's HTTPS API. Render's free plan blocks outbound SMTP, so MAIL_PROVIDER
       # must stay "resend" there. Do NOT set OTP_BYPASS_CODE: the app refuses to start if it is set.
       - key: MAIL_ENABLED

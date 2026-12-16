@@ -4,6 +4,7 @@ import {
   AdminQuotationsApi, ApiError,
   type Quotation, type QuotationPricingInput, type QuotationRevisionRequest, type QuotationVersion
 } from "../../lib/api";
+import { AttachmentGallery } from "../../components/AttachmentGallery";
 
 const STATUS_LABEL: Record<Quotation["status"], string> = {
   DRAFT: "Awaiting quote",
@@ -110,12 +111,8 @@ export function AdminQuotations() {
             )}
 
             {q.attachments && q.attachments.length > 0 && (
-              <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {q.attachments.map(a => (
-                  <a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="text-link" style={{ fontSize: 12 }}>
-                    {a.fileName}
-                  </a>
-                ))}
+              <div style={{ marginTop: 10 }}>
+                <AttachmentGallery attachments={q.attachments} role="admin" compact />
               </div>
             )}
 

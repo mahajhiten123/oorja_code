@@ -1,9 +1,10 @@
-import { AlertTriangle, Calendar, Clock, Download, Eye, FileText, MapPin, Paperclip, RotateCcw, ShieldQuestion, Trash2, UploadCloud, Wallet2, Wrench, X } from "lucide-react";
+import { AlertTriangle, Calendar, Clock, FileText, MapPin, Paperclip, RotateCcw, ShieldQuestion, UploadCloud, Wallet2, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, BookingsApi, PlantsApi, openCustomerFile, type ApiBooking, type ApiBookingStatus, type Plant, type SlotAvailability } from "../lib/api";
+import { ApiError, BookingsApi, PlantsApi, type ApiBooking, type ApiBookingStatus, type Plant, type SlotAvailability } from "../lib/api";
 import { RefundsApi, REFUND_STATUS_CLASS, inr, type Refund } from "../lib/refunds";
 import { addNotification } from "../data/notificationsStore";
+import { AttachmentGallery } from "../components/AttachmentGallery";
 import { RefundTimelineModal } from "../components/RefundTimelineModal";
 import { CancelOrRebookModal } from "../components/CancelOrRebookModal";
 import { RebookFromRefundModal } from "../components/RebookFromRefundModal";
@@ -33,12 +34,6 @@ function formatTime(hhmmss: string) {
   const period = h >= 12 ? "PM" : "AM";
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${String(m).padStart(2, "0")} ${period}`;
-}
-function formatBytes(n: number | null) {
-  if (!n) return "";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function Bookings() {
@@ -125,17 +120,6 @@ export function Bookings() {
     }
   };
 
-  const handleOpenDoc = async (attachmentId: number, fileName: string, customerUrl: string, mode: "view" | "download") => {
-    setBusyDocId(attachmentId);
-    try {
-      await openCustomerFile(customerUrl, fileName, mode);
-    } catch (e) {
-      alert(e instanceof ApiError ? e.message : "Couldn't open this file.");
-    } finally {
-      setBusyDocId(null);
-    }
-  };
-
   return <div className="page bookings-page">
     <span className="kicker">MY BOOKINGS</span><h1>Track your service history</h1>
     <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginBottom: 14 }}>
@@ -204,7 +188,6 @@ export function Bookings() {
               busyDocId={busyDocId}
               error={uploadError && uploadError.id === b.id ? uploadError.message : null}
               onUpload={files => handleUploadFiles(b, files)}
-              onOpenDoc={handleOpenDoc}
               onDeleteDoc={(attachmentId, fileName) => handleDeleteDoc(b, attachmentId, fileName)}
             />
 
@@ -244,14 +227,13 @@ export function Bookings() {
 }
 
 function BookingDocuments({
-  booking, uploading, busyDocId, error, onUpload, onOpenDoc, onDeleteDoc
+  booking, uploading, busyDocId, error, onUpload, onDeleteDoc
 }: {
   booking: ApiBooking;
   uploading: boolean;
   busyDocId: number | null;
   error: string | null;
   onUpload: (files: FileList | null) => void;
-  onOpenDoc: (attachmentId: number, fileName: string, customerUrl: string, mode: "view" | "download") => void;
   onDeleteDoc: (attachmentId: number, fileName: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -264,33 +246,12 @@ function BookingDocuments({
       </div>
 
       {attachments.length > 0 && (
-        <ul className="booking-doc-list">
-          {attachments.map(a => (
-            <li key={a.id} className="booking-doc-row">
-              <FileText size={15} />
-              <div className="booking-doc-info">
-                <b>{a.fileName}</b>
-                <span>{formatBytes(a.sizeBytes)}</span>
-              </div>
-              <button disabled={busyDocId === a.id} title="View" onClick={() => onOpenDoc(a.id, a.fileName, a.customerUrl, "view")}>
-                <Eye size={14} />
-              </button>
-              <button disabled={busyDocId === a.id} title="Download" onClick={() => onOpenDoc(a.id, a.fileName, a.customerUrl, "download")}>
-                <Download size={14} />
-              </button>
-              {a.customerDeletable && (
-                <button
-                  className="danger"
-                  disabled={busyDocId === a.id}
-                  title="Delete"
-                  onClick={() => onDeleteDoc(a.id, a.fileName)}
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <AttachmentGallery
+          attachments={attachments}
+          role="customer"
+          busyId={busyDocId}
+          onDelete={onDeleteDoc}
+        />
       )}
 
       {error && <p className="field-error"><AlertTriangle size={13} /> {error}</p>}

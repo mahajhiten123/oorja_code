@@ -18,10 +18,15 @@ import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/admin/bookings")
@@ -60,18 +65,29 @@ public class BookingController {
         return bookingService.cancelByAdmin(id, request != null ? request.reason() : null);
     }
 
+    /** Adds ops/completion photos or documents to a booking from the admin console. */
+    @PostMapping(value = "/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public BookingResponse addAttachments(@PathVariable Long id, @RequestPart("files") List<MultipartFile> files) {
+        return bookingService.addAttachmentsForAdmin(CurrentUser.get().userId(), id, files);
+    }
+
     /** Streams an uploaded site photo/document back to the admin console. */
     @GetMapping("/attachments/{attachmentId}")
     public ResponseEntity<Resource> downloadAttachment(@PathVariable Long attachmentId) {
         BookingAttachment attachment = attachmentService.getForAdmin(attachmentId);
         Resource resource = storageProvider.load(attachment.getStorageKey());
 
-        MediaType mediaType = attachment.getContentType() != null
-                ? MediaType.parseMediaType(attachment.getContentType())
-                : MediaType.APPLICATION_OCTET_STREAM;
+        MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        if (attachment.getContentType() != null && !attachment.getContentType().isBlank()) {
+            try {
+                mediaType = MediaType.parseMediaType(attachment.getContentType());
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
 
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePrivate())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + attachment.getFileName() + "\"")
                 .body(resource);
     }

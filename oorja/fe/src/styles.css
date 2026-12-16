@@ -800,3 +800,39 @@
 .roi-err { background: #fde8e1; color: #9a3412; padding: 12px 16px; border-radius: 14px; font-weight: 600; font-size: 13px; margin: 0 0 14px; }
 @media (max-width: 900px) { .roi-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .roi-kpis, .roi-two { grid-template-columns: 1fr; } .roi-card { padding: 20px; border-radius: 20px; } }
+
+/* ===== Attachment image gallery & lightbox ===== */
+.att-gallery { display: flex; flex-direction: column; gap: 10px; }
+.att-img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.att-img-grid.compact { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.att-img-card { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+.att-img-thumb { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #f3f7f4; border: 0; padding: 0; cursor: pointer; overflow: hidden; display: block; }
+.att-img-card.compact .att-img-thumb { aspect-ratio: 16 / 11; }
+.att-img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s ease; }
+.att-img-thumb:hover img { transform: scale(1.04); }
+.att-img-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-size: 11px; padding: 8px; text-align: center; }
+.att-img-zoom { position: absolute; right: 7px; bottom: 7px; width: 26px; height: 26px; border-radius: 999px; background: rgba(7, 59, 58, .78); color: #fff; display: grid; place-items: center; opacity: .9; }
+.att-img-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; border-top: 1px solid var(--line); background: #fff; }
+.att-img-text { min-width: 0; flex: 1; }
+.att-img-text b { display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.att-img-text span { display: block; font-size: 10px; color: var(--muted); }
+.att-img-btns { display: flex; gap: 4px; flex: none; }
+.att-img-btns button { border: 1px solid var(--line); background: #fff; color: var(--ink); width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.att-img-btns button:hover { border-color: #cfe5d7; color: var(--green); }
+.att-img-btns button.danger:hover { border-color: #f0c2be; color: #c54c44; }
+
+.att-local-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.att-local-item { width: 76px; display: flex; flex-direction: column; gap: 4px; }
+.att-local-item img, .att-local-doc { width: 76px; height: 58px; border-radius: 9px; border: 1px solid var(--line); object-fit: cover; background: #f3f7f4; }
+.att-local-doc { display: grid; place-items: center; color: var(--muted); }
+.att-local-item span { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.att-lightbox { position: fixed; inset: 0; z-index: 1200; background: rgba(7, 25, 24, .75); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 20px; }
+.att-lightbox-card { background: #fff; border-radius: 18px; max-width: min(920px, 94vw); max-height: 90vh; width: 100%; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, .3); }
+.att-lightbox-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.att-lightbox-title { min-width: 0; }
+.att-lightbox-title b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-lightbox-title span { font-size: 11.5px; color: var(--muted); }
+.att-lightbox-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.att-lightbox-body { padding: 16px; display: grid; place-items: center; background: #f7faf8; overflow: auto; min-height: 220px; }
+.att-lightbox-body img { max-width: 100%; max-height: calc(90vh - 96px); border-radius: 10px; object-fit: contain; display: block; }

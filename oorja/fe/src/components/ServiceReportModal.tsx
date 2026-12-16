@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Calendar, Check, Download, Eye, FileText, TrendingUp, User, Wrench, X } from "lucide-react";
-import { ApiError, openCustomerFile, type ApiBooking } from "../lib/api";
+import { AlertTriangle, Calendar, Check, Download, TrendingUp, User, Wrench, X } from "lucide-react";
+import { ApiError, type ApiBooking } from "../lib/api";
 import { DocumentsApi, parseChecklist, type ServiceReport } from "../lib/documents";
+import { AttachmentGallery } from "./AttachmentGallery";
 
 function formatDate(iso: string) {
   return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-}
-function formatBytes(n: number | null) {
-  if (!n) return "";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**
@@ -116,25 +111,7 @@ export function ServiceReportModal({ booking, onClose }: { booking: ApiBooking; 
             {report.attachments.length > 0 && (
               <>
                 <p className="amc-label" style={{ marginTop: 4 }}>Photos &amp; documents</p>
-                <div className="doc-list">
-                  {report.attachments.map(a => (
-                    <div key={a.id} className="doc-row">
-                      <FileText size={14} />
-                      <div>
-                        <b>{a.fileName}</b>
-                        <span className="muted small">{formatBytes(a.sizeBytes)}</span>
-                      </div>
-                      <button className="icon-button" title="View"
-                              onClick={() => openCustomerFile(a.customerUrl, a.fileName, "view")}>
-                        <Eye size={15} />
-                      </button>
-                      <button className="icon-button" title="Download"
-                              onClick={() => openCustomerFile(a.customerUrl, a.fileName, "download")}>
-                        <Download size={15} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <AttachmentGallery attachments={report.attachments} role="customer" />
               </>
             )}
 

@@ -19,6 +19,7 @@ import com.oorja.backend.repository.BookingRepository;
 import com.oorja.backend.repository.QuotationRepository;
 import com.oorja.backend.repository.QuotationRevisionRequestRepository;
 import com.oorja.backend.repository.QuotationVersionRepository;
+import com.oorja.backend.storage.StorageProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -58,6 +59,7 @@ public class QuotationService {
     private final BookingRepository bookingRepository;
     private final CodeGeneratorService codeGeneratorService;
     private final EmailService emailService;
+    private final StorageProvider storageProvider;
     private final PaymentService paymentService;
 
     private static final Set<QuotationStatus> RESPONDABLE = Set.of(QuotationStatus.SENT, QuotationStatus.VIEWED);
@@ -523,7 +525,7 @@ public class QuotationService {
     private QuotationResponse toResponse(Quotation quotation) {
         List<BookingAttachmentResponse> attachments = bookingAttachmentRepository
                 .findByBookingIdAndDeletedAtIsNull(quotation.getBooking().getId()).stream()
-                .map(BookingAttachmentResponse::from)
+                .map(a -> BookingAttachmentResponse.from(a, storageProvider))
                 .toList();
         return QuotationResponse.from(quotation, attachments);
     }

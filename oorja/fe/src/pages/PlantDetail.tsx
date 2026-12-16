@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  AlertTriangle, Archive, Calendar, ChevronRight, ClipboardList, Download, Eye,
+  AlertTriangle, Archive, Calendar, ChevronRight, ClipboardList,
   FileText, MapPin, Pencil, ShieldCheck, SunMedium, User, Wrench
 } from "lucide-react";
-import { ApiError, BookingsApi, PlantsApi, openCustomerFile, type ApiBooking, type Plant } from "../lib/api";
+import { ApiError, BookingsApi, PlantsApi, type ApiBooking, type Plant } from "../lib/api";
 import { AddPlantModal } from "../components/AddPlantModal";
+import { AttachmentGallery } from "../components/AttachmentGallery";
 import { ServiceReportModal } from "../components/ServiceReportModal";
 
 const TYPE_LABEL: Record<string, string> = { RESIDENTIAL: "Residential", COMMERCIAL: "Commercial", INDUSTRIAL: "Industrial" };
@@ -15,13 +16,6 @@ type Tab = "overview" | "history" | "documents";
 function formatDate(iso: string) {
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function formatBytes(n: number | null) {
-  if (!n) return "";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function PlantDetail() {
@@ -35,8 +29,6 @@ export function PlantDetail() {
   const [tab, setTab] = useState<Tab>("overview");
   const [editing, setEditing] = useState(false);
   const [viewingReport, setViewingReport] = useState<ApiBooking | null>(null);
-  const [busyDoc, setBusyDoc] = useState<number | null>(null);
-  const [docError, setDocError] = useState<string | null>(null);
 
   const load = () => {
     setError(null);
@@ -63,18 +55,6 @@ export function PlantDetail() {
     () => completed.flatMap(b => (b.attachments || []).map(a => ({ booking: b, attachment: a }))),
     [completed]
   );
-
-  const openDoc = async (attachmentId: number, fileName: string, customerUrl: string, mode: "view" | "download") => {
-    setBusyDoc(attachmentId);
-    setDocError(null);
-    try {
-      await openCustomerFile(customerUrl, fileName, mode);
-    } catch (e) {
-      setDocError(e instanceof ApiError ? e.message : "Couldn't open this file.");
-    } finally {
-      setBusyDoc(null);
-    }
-  };
 
   if (error) {
     return (
@@ -215,27 +195,8 @@ export function PlantDetail() {
               <p>Reports and photos from completed services will appear here.</p>
             </div>
           )}
-          {docError && <p className="field-error" style={{ marginBottom: 12 }}>{docError}</p>}
           {documents.length > 0 && (
-            <ul className="doc-list">
-              {documents.map(({ booking, attachment }) => (
-                <li className="doc-row" key={attachment.id}>
-                  <div className="doc-row-icon"><FileText size={16} /></div>
-                  <div className="doc-row-body">
-                    <b>{attachment.fileName}</b>
-                    <span>{booking.serviceType} · {formatDate(booking.scheduledDate)} · {formatBytes(attachment.sizeBytes)}</span>
-                  </div>
-                  <div className="doc-row-actions">
-                    <button disabled={busyDoc === attachment.id} onClick={() => openDoc(attachment.id, attachment.fileName, attachment.customerUrl, "view")}>
-                      <Eye size={13} /> View
-                    </button>
-                    <button disabled={busyDoc === attachment.id} onClick={() => openDoc(attachment.id, attachment.fileName, attachment.customerUrl, "download")}>
-                      <Download size={13} /> Download
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <AttachmentGallery attachments={documents.map(d => d.attachment)} role="customer" />
           )}
         </>
       )}

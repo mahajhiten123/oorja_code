@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { Check, Plus, Save, Send, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Plus, Save, Send, Trash2, UploadCloud } from "lucide-react";
 import { ApiError, AdminBookingsApi, type ApiBooking } from "../../lib/api";
 import { AdminDocumentsApi, parseChecklist, type ChecklistItem, type ServiceReport } from "../../lib/documents";
+import { AttachmentGallery } from "../../components/AttachmentGallery";
 
 /** Sensible starting checks for a cleaning/maintenance visit. Ops can edit freely. */
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
@@ -26,8 +27,26 @@ export function AdminServiceReports() {
   const [report, setReport] = useState<Partial<ServiceReport> | null>(null);
   const [checklist, setChecklist] = useState<ChecklistItem[]>(DEFAULT_CHECKLIST);
   const [busy, setBusy] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUploadPhotos = async (files: FileList | null) => {
+    if (!selected || !files || files.length === 0) return;
+    setUploadingPhotos(true);
+    setError(null);
+    try {
+      const updated = await AdminBookingsApi.addAttachments(selected.id, Array.from(files));
+      setSelected(updated);
+      setBookings(prev => prev.map(b => (b.id === updated.id ? updated : b)));
+      setReport(prev => (prev ? { ...prev, attachments: updated.attachments } : prev));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't upload photos.");
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
 
   useEffect(() => {
     AdminBookingsApi.list()
@@ -184,6 +203,36 @@ export function AdminServiceReports() {
                 <input value={report.customerSignatureName ?? ""}
                        onChange={e => field("customerSignatureName", e.target.value)} />
               </label>
+
+              <div style={{ margin: "14px 0" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <p className="amc-label" style={{ margin: 0 }}>Visit photos &amp; documents</p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost sm"
+                    disabled={uploadingPhotos}
+                    onClick={() => photoInputRef.current?.click()}
+                  >
+                    <UploadCloud size={13} /> {uploadingPhotos ? "Uploading…" : "Upload photo"}
+                  </button>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*,.pdf"
+                    style={{ display: "none" }}
+                    onChange={e => {
+                      handleUploadPhotos(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+                {(report.attachments ?? selected.attachments)?.length ? (
+                  <AttachmentGallery attachments={report.attachments ?? selected.attachments} role="admin" compact />
+                ) : (
+                  <p className="muted small" style={{ margin: 0 }}>No photos uploaded yet.</p>
+                )}
+              </div>
 
               {saved && <p className="muted small">{saved}</p>}
 

@@ -1,4 +1,4 @@
-import { http, adminHttp, openCustomerFile } from "./api";
+import { http, adminHttp, openCustomerFile, type BookingAttachment } from "./api";
 
 /**
  * Invoices and service reports.
@@ -63,13 +63,7 @@ export type ServiceReport = {
   publishedAt: string | null;
   preparedBy: string | null;
   fileName: string;
-  attachments: {
-    id: number;
-    fileName: string;
-    contentType: string | null;
-    sizeBytes: number | null;
-    customerUrl: string;
-  }[];
+  attachments: BookingAttachment[];
 };
 
 /** Tolerant parse: a malformed checklist should hide the section, not break the page. */

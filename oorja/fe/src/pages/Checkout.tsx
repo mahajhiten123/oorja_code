@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { addNotification } from "../data/notificationsStore";
 import { ApiError, BookingsApi, getIdempotencyKey, clearIdempotencyKey, PlantsApi, type ApiBooking, type Plant, type PriceQuoteResponse } from "../lib/api";
 import { createRazorpayOrder, openRazorpayCheckout, verifyRazorpayPayment, type RazorpayPaymentSuccess } from "../lib/razorpay";
+import { AttachmentGallery, LocalFilePreviews } from "../components/AttachmentGallery";
 
 function formatBookingDate(iso: string | null) {
   if (!iso) return "—";
@@ -269,6 +270,11 @@ export function Checkout() {
           <div style={{ textAlign: "right" }}><span>Amount Paid</span><b style={{ display: "block", marginTop: 4 }}>{quote ? "Quote pending" : fmt(total)}</b></div>
         </div>
         {paymentRef && <p style={{ fontSize: 11, color: "var(--muted)", marginTop: -14 }}>Payment reference: {paymentRef}</p>}
+        {booking.attachments && booking.attachments.length > 0 && (
+          <div style={{ textAlign: "left", margin: "14px 0 18px" }}>
+            <AttachmentGallery attachments={booking.attachments} role="customer" compact />
+          </div>
+        )}
         <button className="btn btn-primary full" onClick={() => navigate(quote ? "/quotations" : "/bookings")}>{quote ? "Track My Quotation" : "View My Bookings"}</button>
         <div style={{ height: 10 }} />
         <Link className="btn btn-ghost full" to="/services">Continue Shopping</Link>
@@ -300,6 +306,12 @@ export function Checkout() {
           {plant && (
             <div className="address-input" style={{ padding: "13px 11px", color: "var(--muted)", fontSize: 13 }}>
               <MapPin size={18} /><span style={{ marginLeft: 8 }}><b style={{ color: "var(--ink)" }}>{plant.name}</b> · {plant.location} · {plant.capacityDisplay}</span>
+            </div>
+          )}
+          {uploadedFiles && uploadedFiles.length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <p className="muted small" style={{ margin: "0 0 6px" }}>Site photos / documents ({uploadedFiles.length})</p>
+              <LocalFilePreviews files={uploadedFiles} />
             </div>
           )}
         </section>

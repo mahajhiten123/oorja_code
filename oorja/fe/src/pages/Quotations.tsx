@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, QuotationsApi, type Quotation, type QuotationVersion, type RevisionReason } from "../lib/api";
 import { useAuth } from "../auth/AuthContext";
+import { AttachmentGallery } from "../components/AttachmentGallery";
 import { addNotification } from "../data/notificationsStore";
 import { createRazorpayOrderForQuotation, openRazorpayCheckout, verifyRazorpayPayment, type RazorpayPaymentSuccess } from "../lib/razorpay";
 
@@ -183,10 +184,8 @@ export function Quotations() {
               {q.notes && <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Note from our team: {q.notes}</p>}
 
               {q.attachments && q.attachments.length > 0 && (
-                <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {q.attachments.map(a => (
-                    <a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="text-link" style={{ fontSize: 12 }}>{a.fileName}</a>
-                  ))}
+                <div style={{ marginTop: 10 }}>
+                  <AttachmentGallery attachments={q.attachments} role="customer" compact />
                 </div>
               )}
 

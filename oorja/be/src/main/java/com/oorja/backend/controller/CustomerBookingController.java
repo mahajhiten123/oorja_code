@@ -23,6 +23,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/customer/bookings")
@@ -171,12 +173,17 @@ public class CustomerBookingController {
         BookingAttachment attachment = attachmentService.getForCustomer(attachmentId, CurrentUser.get().userId());
         Resource resource = storageProvider.load(attachment.getStorageKey());
 
-        MediaType mediaType = attachment.getContentType() != null
-                ? MediaType.parseMediaType(attachment.getContentType())
-                : MediaType.APPLICATION_OCTET_STREAM;
+        MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        if (attachment.getContentType() != null && !attachment.getContentType().isBlank()) {
+            try {
+                mediaType = MediaType.parseMediaType(attachment.getContentType());
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
 
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePrivate())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + attachment.getFileName() + "\"")
                 .body(resource);
     }

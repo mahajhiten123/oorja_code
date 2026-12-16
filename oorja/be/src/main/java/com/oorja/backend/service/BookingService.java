@@ -328,6 +328,20 @@ public class BookingService {
     }
 
     /**
+     * Adds one or more ops/completion photos or documents to a booking from the admin console.
+     * Marked official so customers can view and download them without accidentally deleting them.
+     */
+    @Transactional
+    public BookingResponse addAttachmentsForAdmin(Long adminId, Long bookingId, List<MultipartFile> files) {
+        Booking booking = getOrThrow(bookingId);
+        if (files == null || files.stream().allMatch(f -> f == null || f.isEmpty())) {
+            throw ApiException.badRequest("Please choose at least one file to upload.");
+        }
+        storeAttachments(booking, files, adminId, SubjectType.ADMIN, true);
+        return withAttachments(booking);
+    }
+
+    /**
      * Hands uploaded files to the configured storage provider (local disk in
      * dev, S3/R2 in production) and records the resulting keys against the
      * booking. Only metadata is persisted — never the bytes.
@@ -350,7 +364,7 @@ public class BookingService {
                             .uploadedByType(uploadedByType)
                             .officialDocument(officialDocument)
                             .build();
-                    return BookingAttachmentResponse.from(bookingAttachmentRepository.save(attachment));
+                    return BookingAttachmentResponse.from(bookingAttachmentRepository.save(attachment), storageProvider);
                 })
                 .collect(Collectors.toList());
     }
@@ -361,13 +375,13 @@ public class BookingService {
         return bookingAttachmentRepository.findByBookingIdInAndDeletedAtIsNull(ids).stream()
                 .collect(Collectors.groupingBy(
                         a -> a.getBooking().getId(),
-                        Collectors.mapping(BookingAttachmentResponse::from, Collectors.toList())
+                        Collectors.mapping(a -> BookingAttachmentResponse.from(a, storageProvider), Collectors.toList())
                 ));
     }
 
     private BookingResponse withAttachments(Booking booking) {
         List<BookingAttachmentResponse> attachments = bookingAttachmentRepository.findByBookingIdAndDeletedAtIsNull(booking.getId())
-                .stream().map(BookingAttachmentResponse::from).toList();
+                .stream().map(a -> BookingAttachmentResponse.from(a, storageProvider)).toList();
         return BookingResponse.from(booking, attachments);
     }
 
