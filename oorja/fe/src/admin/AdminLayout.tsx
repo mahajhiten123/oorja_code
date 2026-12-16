@@ -22,7 +22,7 @@ export function AdminLayout() {
   const handleLogout = async () => {
     // Await so the server-side revoke actually goes out before we navigate away.
     await logout();
-    navigate("/admin/login", { replace: true });
+    navigate("/", { replace: true });
   };
 
   const initials = (adminName || "Admin")
